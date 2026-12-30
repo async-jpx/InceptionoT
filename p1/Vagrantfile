@@ -1,7 +1,10 @@
 # -*- mode: ruby -*-
 # vi: set ft=ruby :
 
-K3S_TOKEN = ENV.fetch("K3S_TOKEN") { raise "export K3S_TOKEN before running vagrant (e.g. export K3S_TOKEN=$(openssl rand -hex 16))" }
+# The join token comes from .env (see .env.example):
+#   cp .env.example .env   # then put your own token in it
+#   source .env            # before any vagrant command
+K3S_TOKEN = ENV["K3S_TOKEN"] or abort "K3S_TOKEN is not set. Run: cp .env.example .env && source .env"
 
 SERVER_NAME = "del-khayS"
 WORKER_NAME = "hhattakiSW"
