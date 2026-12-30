@@ -1,0 +1,18 @@
+# The K3d cluster: one K3s node running in a Docker container.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: iot
+servers: 1
+ports:
+  # <port on the VM>:<port of a LoadBalancer service in the cluster>
+  - port: 8888:8888 # the app
+    nodeFilters: [loadbalancer]
+  - port: 8080:443 # the Argo CD web page
+    nodeFilters: [loadbalancer]
+options:
+  k3s:
+    extraArgs:
+      # Traefik isn't used here, and it would take port 443 before Argo CD.
+      - arg: --disable=traefik
+        nodeFilters: [server:0]

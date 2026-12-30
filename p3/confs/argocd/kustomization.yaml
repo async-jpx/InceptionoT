@@ -1,0 +1,24 @@
+# Argo CD's official install file, plus two small changes.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+resources:
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.7/manifests/install.yaml
+patches:
+  # Look at the GitHub repository every 30 seconds instead of every 2 to 3 minutes.
+  - patch: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: argocd-cm
+      data:
+        timeout.reconciliation: 30s
+        timeout.reconciliation.jitter: 0s
+  # Make the web page reachable from outside the cluster (port 8080 in k3d.yaml).
+  - patch: |
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: argocd-server
+      spec:
+        type: LoadBalancer
