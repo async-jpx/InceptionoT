@@ -1,116 +1,41 @@
 # -*- mode: ruby -*-
 # vi: set ft=ruby :
-K3S_TOKEN = ENV.fetch("K3S_TOKEN") do
-  raise "K3S_TOKEN must be set before running Vagrant"
-end
-# All Vagrant configuration is done below. The "2" in Vagrant.configure
-# configures the configuration version (we support older styles for
-# backwards compatibility). Please don't change it unless you know what
-# you're doing.
+
+# The join token comes from .env (see .env.example):
+#   cp .env.example .env   # then put your own token in it
+#   source .env            # before any vagrant command
+K3S_TOKEN = ENV["K3S_TOKEN"] or abort "K3S_TOKEN is not set. Run: cp .env.example .env && source .env"
+
+SERVER_NAME = "del-khayS"
+WORKER_NAME = "hhattakiSW"
+SERVER_IP   = "192.168.56.110"
+WORKER_IP   = "192.168.56.111"
+
 Vagrant.configure("2") do |config|
-  # The most common configuration options are documented and commented below.
-  # For a complete reference, please see the online documentation at
-  # https://docs.vagrantup.com.
-
-  # Every Vagrant development environment requires a box. You can search for
-  # boxes at https://vagrantcloud.com/search.
-  config.vm.define "del-khayS" do |del_khayS|
-    del_khayS.vm.box = "bento/ubuntu-22.04"
-    del_khayS.vm.box_architecture = "arm64"
-
-    del_khayS.vm.network "private_network", ip: "192.168.56.110"
-
-    del_khayS.vm.provider "virtualbox" do |vb|  
-      vb.memory = "1024"
-      vb.cpus = 1
-    end
-      
-    del_khayS.vm.provision "shell",
-      path: "scripts/init.server.sh",
-      env: {
-        "K3S_TOKEN" => K3S_TOKEN
-      }
-    end
-  end
-
-  config.vm.define "hhattakiSW" do |hhattakiSW|
-    hhattakiSW.vm.box = "bento/ubuntu-22.04"
-    hhattakiSW.vm.box_architecture = "arm64"
-
-    hhattakiSW.vm.network "private_network", ip: "192.168.56.111"
-    hhattakiSW.vm.provider "virtualbox" do |vb|  
-      vb.memory = "1024"
-      vb.cpus = 1
-    end
-
-    hhattakiSW.vm.provision "shell",
-      path: "scripts/init.client.sh"
-      env: {
-        "K3S_URL" => "https://192.168.56.110:6443",
-        "K3S_TOKEN" => K3S_TOKEN
-      }
-    end
-  end
-
-  # Disable automatic box update checking. If you disable this, then
-  # boxes will only be checked for updates when the user runs
-  # `vagrant box outdated`. This is not recommended.
+  # Box published by Canonical itself (not the HashiCorp registry).
+  # Canonical stopped publishing Vagrant boxes after 22.04; see the report for options.
+  config.vm.box     = "ubuntu-jammy-canonical"
+  config.vm.box_url = "https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-amd64-vagrant.box"
   config.vm.box_check_update = false
 
-  # Create a forwarded port mapping which allows access to a specific port
-  # within the machine from a port on the host machine. In the example below,
-  # accessing "localhost:8080" will access port 80 on the guest machine.
-  # NOTE: This will enable public access to the opened port
-  # config.vm.network "forwarded_port", guest: 80, host: 8080
+  config.vm.provider "virtualbox" do |vb|
+    vb.memory = 1024
+    vb.cpus   = 1
+  end
 
-  # Create a forwarded port mapping which allows access to a specific port
-  # within the machine from a port on the host machine and only allow access
-  # via 127.0.0.1 to disable public access
-  # config.vm.network "forwarded_port", guest: 80, host: 8080, host_ip: "127.0.0.1"
+  config.vm.define SERVER_NAME do |server|
+    server.vm.hostname = SERVER_NAME
+    server.vm.network "private_network", ip: SERVER_IP
+    server.vm.provider("virtualbox") { |vb| vb.name = SERVER_NAME }
+    server.vm.provision "shell", path: "scripts/init.server.sh",
+      args: [SERVER_IP], env: { "K3S_TOKEN" => K3S_TOKEN }
+  end
 
-  # Create a private network, which allows host-only access to the machine
-  # using a specific IP.
-  # config.vm.network "private_network", ip: "192.168.33.10"
-
-  # Create a public network, which generally matched to bridged network.
-  # Bridged networks make the machine appear as another physical device on
-  # your network.
-  # config.vm.network "public_network"
-
-  # Share an additional folder to the guest VM. The first argument is
-  # the path on the host to the actual folder. The second argument is
-  # the path on the guest to mount the folder. And the optional third
-  # argument is a set of non-required options.
-  # config.vm.synced_folder "../data", "/vagrant_data"
-
-  # Disable the default share of the current code directory. Doing this
-  # provides improved isolation between the vagrant box and your host
-  # by making sure your Vagrantfile isn't accessible to the vagrant box.
-  # If you use this you may want to enable additional shared subfolders as
-  # shown above.
-  # config.vm.synced_folder ".", "/vagrant", disabled: true
-
-  # Provider-specific configuration so you can fine-tune various
-  # backing providers for Vagrant. These expose provider-specific options.
-  # Example for VirtualBox:
-  #
-  # config.vm.provider "virtualbox" do |vb|
-  #   # Display the VirtualBox GUI when booting the machine
-  #   vb.gui = true
-  
-  #   # Customize the amount of memory on the VM:
-  #   vb.memory = "1024"
-  #   vb.cpus = 1
-  # end
-  #
-  # View the documentation for the provider you are using for more
-  # information on available options.
-
-  # Enable provisioning with a shell script. Additional provisioners such as
-  # Ansible, Chef, Docker, Puppet and Salt are also available. Please see the
-  # documentation for more information about their specific syntax and use.
-  # config.vm.provision "shell", inline: <<-SHELL
-  #   apt-get update
-  #   apt-get install -y apache2
-  # SHELL
+  config.vm.define WORKER_NAME do |worker|
+    worker.vm.hostname = WORKER_NAME
+    worker.vm.network "private_network", ip: WORKER_IP
+    worker.vm.provider("virtualbox") { |vb| vb.name = WORKER_NAME }
+    worker.vm.provision "shell", path: "scripts/init.client.sh",
+      args: [WORKER_IP], env: { "K3S_URL" => "https://#{SERVER_IP}:6443", "K3S_TOKEN" => K3S_TOKEN }
+  end
 end

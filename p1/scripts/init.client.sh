@@ -1,7 +1,18 @@
-#!/bin/bin/bash
+#!/bin/bash
+set -euo pipefail
+NODE_IP="$1"
 
-# 1 - install kubectl
-curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+# The private-network interface is the one that holds NODE_IP (e.g. enp0s8).
+IFACE=$(ip -br -4 addr | grep -F "$NODE_IP/" | awk '{print $1}' || true)
+if [ -z "$IFACE" ]; then
+  echo "No interface has $NODE_IP" >&2
+  exit 1
+fi
 
-# 2 - install k3s in agent mode
-curl -sfL https://get.k3s.io | K3S_URL="${K3S_URL}" K3S_TOKEN="${K3S_TOKEN}" sh -
+# Wait for the server's API before joining.
+until curl -sk "$K3S_URL/ping" >/dev/null; do echo "waiting for $K3S_URL"; sleep 5; done
+
+# K3s in agent mode. K3S_URL and K3S_TOKEN come from the Vagrantfile env.
+curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="agent \
+  --node-ip=$NODE_IP \
+  --flannel-iface=$IFACE" sh -
