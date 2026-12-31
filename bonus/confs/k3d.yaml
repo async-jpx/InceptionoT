@@ -1,0 +1,17 @@
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: iot
+servers: 1
+ports:
+  - port: "127.0.0.1:8081:8081" # GitLab
+    nodeFilters: [loadbalancer]
+  - port: "127.0.0.1:8080:443" # Argo CD
+    nodeFilters: [loadbalancer]
+  - port: "127.0.0.1:8888:8888" # Playground
+    nodeFilters: [loadbalancer]
+options:
+  k3s:
+    extraArgs:
+      - arg: "--disable=traefik"
+        nodeFilters: ["server:0"]
