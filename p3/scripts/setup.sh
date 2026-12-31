@@ -51,11 +51,24 @@ deploy_app() {
   fi
 }
 
+verify_app() {
+  local response
+  if ! response="$(curl -fsS --retry 10 --retry-all-errors --retry-max-time 60 --max-time 5 "$APP_URL")"; then
+    echo "Could not reach the application at $APP_URL" >&2
+    return 1
+  fi
+  if ! [[ $response =~ '"status"'[[:space:]]*:[[:space:]]*'"ok"' &&
+          $response =~ '"message"'[[:space:]]*:[[:space:]]*'"v'[12]'"' ]]; then
+    echo "Unexpected playground response from $APP_URL: $response" >&2
+    return 1
+  fi
+  echo "App:     $APP_URL -> $response"
+}
+
 print_summary() {
   local password
   password="$(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d)"
   kubectl get pods -n dev
-  echo "App:     $APP_URL -> $(curl -s --retry 10 --retry-all-errors "$APP_URL")"
   echo "Argo CD: https://localhost:8080 (user: admin, password: $password)"
 }
 
@@ -63,4 +76,5 @@ ensure_docker_access
 create_cluster
 install_argocd
 deploy_app
+verify_app
 print_summary
